@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sell</title>
+<style>
+:root{color-scheme:var(--nz-scheme,light dark)}
+body{font-family:var(--nz-font,system-ui,sans-serif);margin:0;padding:1rem;background:var(--nz-bg,Canvas);color:var(--nz-text,CanvasText)}
+#products{display:grid;grid-template-columns:repeat(auto-fill,minmax(8rem,1fr));gap:var(--nz-gap,.5rem)}
+button{font:inherit;padding:.8rem;border:1px solid var(--nz-line,#888);border-radius:var(--nz-round,.5rem);background:var(--nz-panel,ButtonFace);color:var(--nz-text,ButtonText);cursor:pointer}
+#cart button{padding:.2rem .6rem}
+</style>
+<input id="find" placeholder="Search">
+<div id="products" part="products"></div>
+<div id="cart" part="cart"></div>
+<h2 id="total">$0.00</h2>
+<button id="cash">Cash</button> <button id="khqr" hidden>KHQR</button>
+<p id="error" role="alert"></p>
+<script>
+const base = location.pathname.replace(/\/$/, ''), $ = id => document.getElementById(id)
+const cart = new Map(), money = c => '$' + (c / 100).toFixed(2)
+let products = []
+const button = (text, click) => { const b = document.createElement('button'); b.textContent = text; b.onclick = click; return b }
+const change = (id, n) => { const q = (cart.get(id) || 0) + n; q > 0 ? cart.set(id, Math.min(q, 999)) : cart.delete(id); draw() }
+function draw() {
+  const word = $('find').value.toLowerCase()
+  $('products').replaceChildren(...products.filter(p => p.name.toLowerCase().includes(word))
+    .map(p => button(p.name + ' ' + money(p.price), () => change(p.id, 1))))
+  let total = 0
+  $('cart').replaceChildren(...[...cart].map(([id, q]) => {
+    const p = products.find(x => x.id === id), row = document.createElement('p')
+    total += p.price * q
+    row.append(p.name + ' × ' + q + ' ', button('−', () => change(id, -1)))
+    return row
+  }))
+  $('total').textContent = money(total)
+}
+async function sell(method) {
+  if (!cart.size) return
+  $('cash').disabled = $('khqr').disabled = true
+  try {
+    const res = await fetch(base + '/sales', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method, items: Object.fromEntries(cart) }) })
+    const out = await res.json()
+    if (!res.ok) throw new Error(out.error)
+    location.href = out.url
+  } catch (e) {
+    $('error').textContent = e.message
+    $('cash').disabled = $('khqr').disabled = false
+  }
+}
+$('find').oninput = draw
+$('cash').onclick = () => sell('cash')
+$('khqr').onclick = () => sell('khqr')
+fetch(base + '/data').then(r => r.json()).then(d => { products = d.products || []; $('khqr').hidden = !d.khqr; draw() })
+  .catch(() => { $('error').textContent = 'Could not load products, reload the page' })
+addEventListener('pageshow', e => { if (e.persisted) location.reload() })
+</script>

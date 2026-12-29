@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receipt</title>
+<style>body{font-family:monospace;background:var(--nz-bg,#fff);color:var(--nz-text,#000);max-width:20rem;margin:1rem auto;padding:0 .5rem}td{padding:.1rem .3rem}@media print{nav{display:none}}</style>
+<h3>{{.Shop}}</h3>
+<p>{{.When}}<br>{{.Sale.ID}}</p>
+<table>{{range .Lines}}<tr><td>{{.Name}}</td><td>{{.Qty}} × {{money .Price}}</td><td>{{money .Total}}</td></tr>{{end}}</table>
+<h3>Total {{money .Sale.Total}}</h3>
+<p>{{.Sale.Method}}: {{if .Sale.Paid}}PAID{{else}}NOT PAID YET{{end}}</p>
+<nav><button onclick="print()">Print</button> <a href="{{.Back}}">New sale</a></nav>
