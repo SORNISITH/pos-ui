@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	_ "embed"
 	"html/template"
 	"log"
 	"net/http"
@@ -13,9 +14,15 @@ import (
 
 	authapi "github.com/SORNISITH/auth-api"
 	posui "github.com/SORNISITH/pos-ui"
+	themeui "github.com/SORNISITH/theme-ui"
 	"github.com/gin-gonic/gin"
 	_ "modernc.org/sqlite"
 )
+
+//go:embed index.html
+var pageText string
+
+var page = template.Must(template.New("page").Parse(pageText))
 
 // demoAuth [Private]: everyone is the user "demo", never use it in a real app.
 type demoAuth struct{}
@@ -43,7 +50,28 @@ func main() {
 	check(err)
 	db.SetMaxOpenConns(1)
 	r := gin.Default()
-	r.GET("/", func(c *gin.Context) { c.Redirect(http.StatusSeeOther, "/pos") })
+	check(themeui.New(themeui.Config{Router: r, Pick: func(c *gin.Context) themeui.Theme {
+		name, _ := c.Cookie("theme")
+		theme, _ := themeui.Find(name)
+		return theme
+	}}).Init())
+	r.GET("/", func(c *gin.Context) {
+		if name, set := c.GetQuery("theme"); set {
+			if theme, ok := themeui.Find(name); ok {
+				c.SetCookie("theme", theme.Name, 0, "/", "", false, true)
+			} else {
+				c.SetCookie("theme", "", -1, "/", "", false, true)
+			}
+			c.Redirect(http.StatusSeeOther, "/")
+			return
+		}
+		name, _ := c.Cookie("theme")
+		theme, _ := themeui.Find(name)
+		c.Header("Content-Type", "text/html; charset=utf-8")
+		if err := page.Execute(c.Writer, gin.H{"Themes": themeui.Themes, "Theme": theme}); err != nil {
+			log.Print(err)
+		}
+	})
 	pos := posui.New(posui.Config{
 		Router: r, Auth: demoAuth{}, DB: db, Shop: "Sok Shop", Admin: func(*gin.Context) {},
 		Products: func(context.Context) ([]posui.Product, error) {
@@ -55,7 +83,7 @@ func main() {
 		},
 	})
 	check(pos.Init())
-	pay := template.Must(template.New("pay").Parse(`<meta name="viewport" content="width=device-width"><h1>Demo payment</h1><p>No real money.</p><form method="post"><button>Confirm payment</button></form>`))
+	pay := template.Must(template.New("pay").Parse(`<!doctype html><meta name="viewport" content="width=device-width"><style>body{font:16px/1.5 var(--nz-font,system-ui,sans-serif);background:var(--nz-bg,#f2f2f2);color:var(--nz-text,#222);padding:1rem}button{font:inherit;padding:.5rem .8rem;background:var(--nz-primary,#1f5fa8);color:var(--nz-on-primary,#fff);border:0;border-radius:var(--nz-round,0);cursor:pointer}</style><h1>Demo payment</h1><p>No real money.</p><form method="post"><button>Confirm payment</button></form>`))
 	r.GET("/demo-pay", func(c *gin.Context) {
 		c.Header("Content-Type", "text/html; charset=utf-8")
 		if err := pay.Execute(c.Writer, nil); err != nil {
