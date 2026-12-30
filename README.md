@@ -1,5 +1,7 @@
 # pos-ui: Counter sales with KHQR and a receipt
 
+**[Example](https://sornisith.github.io/example/pos-ui)**
+
 A sell page for a shop: pick products, take cash or KHQR, print the receipt.
 
 ## Configuration
